@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Game Hub</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    min-height: 100vh;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+  h1 {
+    font-size: 2.2rem;
+    margin-bottom: 8px;
+    background: linear-gradient(90deg, #e94560, #f5a623, #4ecca3);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .subtitle { color: #8899aa; margin-bottom: 24px; font-size: 0.95rem; }
+
+  .menu {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    width: 100%;
+    max-width: 760px;
+  }
+  .card {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 16px;
+    padding: 22px 18px;
+    cursor: pointer;
+    transition: all 0.25s;
+    text-align: center;
+  }
+  .card:hover {
+    transform: translateY(-4px);
+    background: rgba(255,255,255,0.12);
+    border-color: #4ecca3;
+    box-shadow: 0 8px 30px rgba(78,204,163,0.25);
+  }
+  .card .icon { font-size: 2.4rem; display: block; margin-bottom: 8px; }
+  .card .name { font-weight: 600; font-size: 1.05rem; }
+  .card .desc { font-size: 0.8rem; color: #8899aa; margin-top: 4px; }
+
+  #gameView { display: none; width: 100%; max-width: 760px; }
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px;
+  }
+  .back-btn {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    color: #fff; padding: 8px 16px; border-radius: 10px; cursor: pointer;
+    font-size: 0.9rem; transition: background 0.2s;
+  }
+  .back-btn:hover { background: rgba(255,255,255,0.2); }
+  .game-title { font-size: 1.3rem; font-weight: 600; }
+
+  .panel {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .status {
+    margin-bottom: 12px; font-size: 1rem; color: #4ecca3;
+    min-height: 1.4em; text-align: center;
+  }
+  button.btn {
+    background: linear-gradient(135deg, #e94560, #c62a4a);
+    border: none; color: #fff; padding: 10px 24px;
+    border-radius: 10px; cursor: pointer; font-size: 0.95rem;
+    font-weight: 600; transition: transform 0.15s, box-shadow 0.15s;
+  }
+  button.btn:hover { transform: scale(1.05); box-shadow: 0 4px 16px rgba(233,69,96,0.4); }
+  button.btn:active { transform: scale(0.97); }
+
+  canvas { border-radius: 12px; background: #0d1b2a; display: block; }
+  .row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
+
+  /* Memory cards */
+  .memory-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 10px; width: 100%; max-width: 340px;
+  }
+  .mcard {
+    aspect-ratio: 1; background: #2a3f5f; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.8rem; cursor: pointer; transition: all 0.2s;
+    user-select: none;
+  }
+  .mcard.flipped { background: #4ecca3; color: #0d1b2a; }
+  .mcard.matched { background: #f5a623; cursor: default; opacity: 0.7; }
+
+  /* Tic tac toe */
+  .ttt-grid {
+    display: grid; grid-template-columns: repeat(3, 80px);
+    gap: 8px; margin: 10px 0;
+  }
+  .ttt-cell {
+    width: 80px; height: 80px; background: #2a3f5f; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem; font-weight: 700; cursor: pointer; transition: background 0.2s;
+  }
+  .ttt-cell:hover { background: #3a4f6f; }
+  .ttt-cell.x { color: #e94560; }
+  .ttt-cell.o { color: #4ecca3; }
+
+  /* Rock paper scissors */
+  .rps-choices { display: flex; gap: 14px; margin: 14px 0; }
+  .rps-btn {
+    font-size: 2.2rem; background: rgba(255,255,255,0.1);
+    border: 2px solid rgba(255,255,255,0.2); border-radius: 14px;
+    padding: 12px 18px; cursor: pointer; transition: all 0.2s;
+  }
+  .rps-btn:hover { background: rgba(255,255,255,0.2); transform: scale(1.1); }
+  .rps-result { font-size: 1.1rem; min-height: 1.6em; margin-top: 8px; }
+
+  /* Memory/guess input */
+  input[type="number"] {
+    background: #2a3f5f; border: 1px solid #3a4f6f; color: #fff;
+    padding: 10px 14px; border-radius: 10px; font-size: 1rem; width: 140px;
+    text-align: center; outline: none;
+  }
+  input[type="number"]:focus { border-color: #4ecca3; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<h1>🎮 Mini Game Hub</h1>
+<p class="subtitle">Five games. One page. Pick your challenge.</p>
+
+<!-- MENU -->
+<div class="menu" id="menu">
+  <div class="card" onclick="startGame('snake')">
+    <span class="icon">🐍</span>
+    <div class="name">Snake</div>
+    <div class="desc">Eat, grow, survive</div>
+  </div>
+  <div class="card" onclick="startGame('memory')">
+    <span class="icon">🃏</span>
+    <div class="name">Memory Match</div>
+    <div class="desc">Find the pairs</div>
+  </div>
+  <div class="card" onclick="startGame('ttt')">
+    <span class="icon">❌</span>
+    <div class="name">Tic-Tac-Toe</div>
+    <div class="desc">You vs AI</div>
+  </div>
+  <div class="card" onclick="startGame('rps')">
+    <span class="icon">✊</span>
+    <div class="name">Rock Paper Scissors</div>
+    <div class="desc">First to 3 wins</div>
+  </div>
+  <div class="card" onclick="startGame('guess')">
+    <span class="icon">🔢</span>
+    <div class="name">Guess the Number</div>
+    <div class="desc">1 to 100</div>
+  </div>
+</div>
+
+<!-- GAME VIEW -->
+<div id="gameView">
+  <div class="topbar">
+    <button class="back-btn" onclick="backToMenu()">← Back</button>
+    <div class="game-title" id="gameTitle"></div>
+  </div>
+  <div class="panel" id="panel"></div>
+</div>
+
+<script>
+// ============ GAME HUB CONTROLLER ============
+let currentGame = null;
+let cleanup = null;
+
+const gameTitles = {
+  snake: '🐍 Snake',
+  memory: '🃏 Memory Match',
+  ttt: '❌ Tic-Tac-Toe',
+  rps: '✊ Rock Paper Scissors',
+  guess: '🔢 Guess the Number'
+};
+
+function startGame(name) {
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('gameView').style.display = 'block';
+  document.getElementById('gameTitle').textContent = gameTitles[name];
+  currentGame = name;
+  const panel = document.getElementById('panel');
+  panel.innerHTML = '';
+  if (cleanup) { cleanup(); cleanup = null; }
+  ({ snake: initSnake, memory: initMemory, ttt: initTTT, rps: initRPS, guess: initGuess })[name](panel);
+}
+
+function backToMenu() {
+  if (cleanup) { cleanup(); cleanup = null; }
+  document.getElementById('gameView').style.display = 'none';
+  document.getElementById('menu').style.display = 'grid';
+  currentGame = null;
+}
+
+// ============ 1. SNAKE ============
+function initSnake(panel) {
+  panel.innerHTML = `
+    <div class="status" id="snakeStatus">Use arrow keys or WASD to move</div>
+    <canvas id="snakeCanvas" width="400" height="400"></canvas>
+    <div class="row">
+      <button class="btn" id="snakeRestart">Restart</button>
+    </div>
+  `;
+  const canvas = document.getElementById('snakeCanvas');
+  const ctx = canvas.getContext('2d');
+  const status = document.getElementById('snakeStatus');
+  const CELL = 20;
+  const COLS = canvas.width / CELL;
+  const ROWS = canvas.height / CELL;
+
+  let snake, dir, nextDir, food, score, gameOver, timer;
+
+  function reset() {
+    snake = [{x: 10, y: 10}, {x: 9, y: 10}, {x: 8, y: 10}];
+    dir = {x: 1, y: 0};
+    nextDir = {x: 1, y: 0};
+    score = 0;
+    gameOver = false;
+    placeFood();
+    status.textContent = 'Score: 0';
+  }
+
+  function placeFood() {
+    while (true) {
+      const fx = Math.floor(Math.random() * COLS);
+      const fy = Math.floor(Math.random() * ROWS);
+      if (!snake.some(s => s.x === fx && s.y === fy)) {
+        food = {x: fx, y: fy};
+        return;
+      }
+    }
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0d1b2a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // food
+    ctx.fillStyle = '#e94560';
+    ctx.beginPath();
+    ctx.arc(food.x * CELL + CELL/2, food.y * CELL + CELL/2, CELL/2 - 2, 0, Math.PI*2);
+    ctx.fill();
+
+    // snake
+    snake.forEach((seg, i) => {
+      ctx.fillStyle = i === 0 ? '#4ecca3' : '#2e9e7a';
+      ctx.fillRect(seg.x * CELL + 1, seg.y * CELL + 1, CELL - 2, CELL - 2);
+    });
+  }
+
+  function tick() {
+    if (gameOver) return;
+    dir = nextDir;
+    const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+
+    // walls
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+      return endGame();
+    }
+    // self
+    if (snake.some(s => s.x === head.x && s.y === head.y)) {
+      return endGame();
+    }
+
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      score++;
+      status.textContent = 'Score: ' + score;
+      placeFood();
+    } else {
+      snake.pop();
+    }
+    draw();
+  }
+
+  function endGame() {
+    gameOver = true;
+    clearInterval(timer);
+    status.textContent = `Game Over! Score: ${score}`;
+  }
+
+  function handleKey(e) {
+    const k = e.key.toLowerCase();
+    if ((k === 'arrowup' || k === 'w') && dir.y === 0) nextDir = {x: 0, y: -1};
+    else if ((k === 'arrowdown' || k === 's') && dir.y === 0) nextDir = {x: 0, y: 1};
+    else if ((k === 'arrowleft' || k === 'a') && dir.x === 0) nextDir = {x: -1, y: 0};
+    else if ((k === 'arrowright' || k === 'd') && dir.x === 0) nextDir = {x: 1, y: 0};
+    if (['arrowup','arrowdown','arrowleft','arrowright'].includes(k)) e.preventDefault();
+  }
+
+  document.addEventListener('keydown', handleKey);
+  document.getElementById('snakeRestart').onclick = () => {
+    clearInterval(timer);
+    reset();
+    draw();
+    timer = setInterval(tick, 120);
+  };
+
+  reset();
+  draw();
+  timer = setInterval(tick, 120);
+
+  cleanup = () => {
+    clearInterval(timer);
+    document.removeEventListener('keydown', handleKey);
+  };
+}
+
+// ============ 2. MEMORY MATCH ============
+function initMemory(panel) {
+  const emojis = ['🍎','🍌','🍇','🍓','🍒','🍑','🥝','🍍'];
+  const cards = [...emojis, ...emojis].sort(() => Math.random() - 0.5);
+
+  panel.innerHTML = `
+    <div class="status" id="memStatus">Find all 8 pairs</div>
+    <div class="memory-grid" id="memGrid"></div>
+    <div class="row">
+      <button class="btn" id="memRestart">New Game</button>
+    </div>
+  `;
+  const grid = document.getElementById('memGrid');
+  const status = document.getElementById('memStatus');
+
+  let first = null, second = null, lock = false, matched = 0, moves = 0;
+
+  function build() {
+    grid.innerHTML = '';
+    cards.forEach((emoji, i) => {
+      const el = document.createElement('div');
+      el.className = 'mcard';
+      el.dataset.index = i;
+      el.dataset.emoji = emoji;
+      el.onclick = () => flip(el);
+      grid.appendChild(el);
+    });
+  }
+
+  function flip(el) {
+    if (lock || el.classList.contains('flipped') || el.classList.contains('matched')) return;
+    el.classList.add('flipped');
+    el.textContent = el.dataset.emoji;
+
+    if (!first) { first = el; return; }
+    second = el;
+    lock = true;
+    moves++;
+    status.textContent = `Moves: ${moves}`;
+
+    if (first.dataset.emoji === second.dataset.emoji) {
+      first.classList.add('matched');
+      second.classList.add('matched');
+      first = second = null;
+      lock = false;
+      matched++;
+      if (matched === emojis.length) {
+        status.textContent = `🎉 You won in ${moves} moves!`;
+      }
+    } else {
+      setTimeout(() => {
+        first.classList.remove('flipped');
+        second.classList.remove('flipped');
+        first.textContent = '';
+        second.textContent = '';
+        first = second = null;
+        lock = false;
+      }, 700);
+    }
+  }
+
+  document.getElementById('memRestart').onclick = () => {
+    first = second = null; lock = false; matched = 0; moves = 0;
+    status.textContent = 'Find all 8 pairs';
+    cards.sort(() => Math.random() - 0.5);
+    build();
+  };
+
+  build();
+  cleanup = () => {};
+}
+
+// ============ 3. TIC-TAC-TOE ============
+function initTTT(panel) {
+  panel.innerHTML = `
+    <div class="status" id="tttStatus">Your turn (X)</div>
+    <div class="ttt-grid" id="tttGrid"></div>
+    <div class="row">
+      <button class="btn" id="tttRestart">New Game</button>
+    </div>
+  `;
+  const grid = document.getElementById('tttGrid');
+  const status = document.getElementById('tttStatus');
+  let board = Array(9).fill('');
+  let playing = true;
+
+  const wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+  function checkWinner(b) {
+    for (const [a,c,d] of wins) {
+      if (b[a] && b[a] === b[c] && b[a] === b[d]) return b[a];
+    }
+    return b.every(x => x) ? 'draw' : null;
+  }
+
+  function render() {
+    grid.innerHTML = '';
+    board.forEach((v, i) => {
+      const cell = document.createElement('div');
+      cell.className = 'ttt-cell' + (v ? ' ' + v.toLowerCase() : '');
+      cell.textContent = v;
+      cell.onclick = () => playerMove(i);
+      grid.appendChild(cell);
+    });
+  }
+
+  function playerMove(i) {
+    if (!playing || board[i]) return;
+    board[i] = 'X';
+    render();
+    const w = checkWinner(board);
+    if (w) return finish(w);
+    status.textContent = 'AI thinking...';
+    setTimeout(aiMove, 300);
+  }
+
+  function aiMove() {
+    if (!playing) return;
+    // try win, block, center, corner, random
+    let move = findMove('O') ?? findMove('X');
+    if (move === null) {
+      const empty = board.map((v,i) => v ? null : i).filter(i => i !== null);
+      if (empty.includes(4)) move = 4;
+      else {
+        const corners = [0,2,6,8].filter(i => empty.includes(i));
+        if (corners.length) move = corners[Math.floor(Math.random()*corners.length)];
+        else move = empty[Math.floor(Math.random()*empty.length)];
+      }
+    }
+    board[move] = 'O';
+    render();
+    const w = checkWinner(board);
+    if (w) return finish(w);
+    status.textContent = 'Your turn (X)';
+  }
+
+  function findMove(player) {
+    for (const [a,b,c] of wins) {
+      const line = [a,b,c];
+      const vals = line.map(i => board[i]);
+      if (vals.filter(v => v === player).length === 2 && vals.includes('')) {
+        return line[vals.indexOf('')];
+      }
+    }
+    return null;
+  }
+
+  function finish(w) {
+    playing = false;
+    if (w === 'draw') status.textContent = "It's a draw!";
+    else if (w === 'X') status.textContent = '🎉 You win!';
+    else status.textContent = '🤖 AI wins!';
+  }
+
+  document.getElementById('tttRestart').onclick = () => {
+    board = Array(9).fill('');
+    playing = true;
+    status.textContent = 'Your turn (X)';
+    render();
+  };
+
+  render();
+  cleanup = () => {};
+}
+
+// ============ 4. ROCK PAPER SCISSORS ============
+function initRPS(panel) {
+  panel.innerHTML = `
+    <div class="status" id="rpsStatus">First to 3 wins!</div>
+    <div class="rps-choices">
+      <button class="rps-btn" data-move="rock">✊</button>
+      <button class="rps-btn" data-move="paper">✋</button>
+      <button class="rps-btn" data-move="scissors">✌️</button>
+    </div>
+    <div class="rps-result" id="rpsResult"></div>
+    <div class="status" id="rpsScore" style="color:#f5a623">You 0 — 0 CPU</div>
+    <div class="row">
+      <button class="btn" id="rpsRestart">Reset</button>
+    </div>
+  `;
+  const result = document.getElementById('rpsResult');
+  const scoreEl = document.getElementById('rpsScore');
+  const statusEl = document.getElementById('rpsStatus');
+  let player = 0, cpu = 0;
+
+  const moves = ['rock','paper','scissors'];
+  const emoji = {rock:'✊', paper:'✋', scissors:'✌️'};
+
+  function play(p) {
+    if (player >= 3 || cpu >= 3) return;
+    const c = moves[Math.floor(Math.random()*3)];
+    let outcome;
+    if (p === c) outcome = 'draw';
+    else if ((p === 'rock' && c === 'scissors') ||
+             (p === 'paper' && c === 'rock') ||
+             (p === 'scissors' && c === 'paper')) outcome = 'win';
+    else outcome = 'lose';
+
+    result.textContent = `You ${emoji[p]} vs ${emoji[c]} CPU — ` +
+      (outcome === 'draw' ? "It's a draw!" : outcome === 'win' ? 'You win the round!' : 'CPU wins the round!');
+
+    if (outcome === 'win') player++;
+    else if (outcome === 'lose') cpu++;
+
+    scoreEl.textContent = `You ${player} — ${cpu} CPU`;
+
+    if (player >= 3) statusEl.textContent = '🎉 You won the match!';
+    else if (cpu >= 3) statusEl.textContent = '🤖 CPU won the match!';
+  }
+
+  panel.querySelectorAll('.rps-btn').forEach(btn => {
+    btn.onclick = () => play(btn.dataset.move);
+  });
+
+  document.getElementById('rpsRestart').onclick = () => {
+    player = cpu = 0;
+    result.textContent = '';
+    scoreEl.textContent = 'You 0 — 0 CPU';
+    statusEl.textContent = 'First to 3 wins!';
+  };
+
+  cleanup = () => {};
+}
+
+// ============ 5. GUESS THE NUMBER ============
+function initGuess(panel) {
+  panel.innerHTML = `
+    <div class="status" id="guessStatus">I'm thinking of a number between 1 and 100</div>
+    <div class="row">
+      <input type="number" id="guessInput" min="1" max="100" placeholder="Your guess">
+      <button class="btn" id="guessBtn">Guess</button>
+    </div>
+    <div class="status" id="guessHint" style="color:#f5a623"></div>
+    <div class="row">
+      <button class="btn" id="guessRestart">New Game</button>
+    </div>
+  `;
+  const input = document.getElementById('guessInput');
+  const statusEl = document.getElementById('guessStatus');
+  const hint = document.getElementById('guessHint');
+  let target, attempts;
+
+  function reset() {
+    target = Math.floor(Math.random() * 100) + 1;
+    attempts = 0;
+    statusEl.textContent = "I'm thinking of a number between 1 and 100";
+    hint.textContent = '';
+    input.value = '';
+    input.disabled = false;
+  }
+
+  function submit() {
+    const val = parseInt(input.value, 10);
+    if (isNaN(val) || val < 1 || val > 100) {
+      hint.textContent = 'Enter a number from 1 to 100';
+      return;
+    }
+    attempts++;
+    if (val === target) {
+      hint.textContent = `🎉 Correct! You got it in ${attempts} attempts.`;
+      input.disabled = true;
+    } else if (val < target) {
+      hint.textContent = `Too low! (${attempts} attempts)`;
+    } else {
+      hint.textContent = `Too high! (${attempts} attempts)`;
+    }
+    input.value = '';
+    input.focus();
+  }
+
+  document.getElementById('guessBtn').onclick = submit;
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); });
+  document.getElementById('guessRestart').onclick = reset;
+
+  reset();
+  cleanup = () => {};
+}
+</script>
+</body>
+</html>
